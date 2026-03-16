@@ -3,17 +3,52 @@ document.addEventListener('DOMContentLoaded', function () {
     // overlay width
     document.getElementById('overlayWidth').addEventListener('change', generateImage);
 
+    // text color mode
+    document.getElementById('textColorMode').addEventListener('change', function() {
+        const mode = this.value;
+        document.getElementById('singleColorGroup').style.display = mode === 'single' ? 'block' : 'none';
+        document.getElementById('dualColorGroup').style.display = mode === 'dual' ? 'block' : 'none';
+        generateImage();
+    });
+
+    // overlay image
+    document.getElementById('overlayImage').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(ev) {
+                window.overlayImg = new Image();
+                window.overlayImg.onload = generateImage;
+                window.overlayImg.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        } else {
+            window.overlayImg = null;
+            generateImage();
+        }
+    });
+
+    document.getElementById('clearOverlayImage').addEventListener('click', function() {
+        window.overlayImg = null;
+        document.getElementById('overlayImage').value = '';
+        document.getElementById('overlayImageControls').style.display = 'none';
+        generateImage();
+    });
+
+    // overlay image position/size sliders
+    ['overlayImgX', 'overlayImgY', 'overlayImgW', 'overlayImgH', 'overlayImgOpacity'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('input', generateImage);
+    });
 
     // Get all input elements
     const inputs = document.querySelectorAll('input');
     inputs.forEach((input) => {
         if (input.type === 'color') {
-            // For color inputs, we want immediate updates
             input.addEventListener('input', function (e) {
                 generateImage();
             });
         } else if (input.type === 'range') {
-            // For sliders, update the number input and generate image
             input.addEventListener('input', function (e) {
                 const numberInput = document.getElementById(e.target.id + 'Number');
                 if (numberInput) {
@@ -23,13 +58,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 generateImage();
             });
         } else if (input.type === 'number' && input.id.endsWith('Number')) {
-            // For number inputs paired with sliders
             input.addEventListener('input', function (e) {
                 const sliderId = e.target.id.replace('Number', '');
                 const slider = document.getElementById(sliderId);
                 if (slider) {
                     let value = parseInt(e.target.value);
-                    // Clamp value to min/max
                     value = Math.min(Math.max(value, slider.min), slider.max);
                     e.target.value = value;
                     slider.value = value;
@@ -38,35 +71,22 @@ document.addEventListener('DOMContentLoaded', function () {
                 generateImage();
             });
         } else {
-            // For other inputs
             input.addEventListener('input', handleTextInput);
         }
     });
 
-    // Initialize slider backgrounds
-    document
-        .querySelectorAll('input[type="range"]')
-        .forEach(updateSliderBackground);
+    document.querySelectorAll('input[type="range"]').forEach(updateSliderBackground);
 
-    // Add event listeners for selects
-    document
-        .getElementById('numberStyle')
-        .addEventListener('change', generateImage);
-    document
-        .getElementById('fontStyle')
-        .addEventListener('change', generateImage);
+    document.getElementById('numberStyle').addEventListener('change', generateImage);
+    document.getElementById('fontStyle').addEventListener('change', generateImage);
 
-    // Set initial text values from color pickers
-    document.getElementById('colour1Text').value =
-        document.getElementById('colour1').value;
-    document.getElementById('colour2Text').value =
-        document.getElementById('colour2').value;
-    document.getElementById('colour3Text').value =
-        document.getElementById('colour3').value;
-    document.getElementById('colourTextText').value =
-        document.getElementById('colourText').value;
+    document.getElementById('colour1Text').value = document.getElementById('colour1').value;
+    document.getElementById('colour2Text').value = document.getElementById('colour2').value;
+    document.getElementById('colour3Text').value = document.getElementById('colour3').value;
+    document.getElementById('colourTextText').value = document.getElementById('colourText').value;
 
-    // Initial generation
+    window.overlayImg = null;
+
     generateImage();
 });
 
@@ -75,11 +95,8 @@ function updateSliderBackground(slider) {
     slider.style.backgroundSize = value + '% 100%';
 }
 
-// Handle text input changes
 function handleTextInput(e) {
     const inputId = e.target.id;
-
-    // Only handle hex code text inputs
     if (inputId.endsWith('Text')) {
         const colorPickerId = inputId.replace('Text', '');
         const colorPicker = document.getElementById(colorPickerId);
@@ -89,7 +106,6 @@ function handleTextInput(e) {
             generateImage();
         }
     } else {
-        // For non-color text inputs (like width, height, etc)
         generateImage();
     }
 }
@@ -97,23 +113,15 @@ function handleTextInput(e) {
 function getFontStyle() {
     const fontSelect = document.getElementById('fontStyle');
     const [fontFamily, weightStyle] = fontSelect.value.split('-');
-
-    // Parse the weight and style
     let weight = '400';
     let style = 'normal';
-
     if (weightStyle.endsWith('i')) {
         weight = weightStyle.slice(0, -1);
         style = 'italic';
     } else {
         weight = weightStyle;
     }
-
-    return {
-        family: fontFamily,
-        weight: weight,
-        style: style,
-    };
+    return { family: fontFamily, weight: weight, style: style };
 }
 
 function generateImage() {
@@ -125,10 +133,12 @@ function generateImage() {
     var color2 = document.getElementById('colour2').value;
     var color3 = document.getElementById('colour3').value;
     var colorText = document.getElementById('colourText').value;
+    var colorText2 = document.getElementById('colourText2').value;
     var opacity = parseInt(document.getElementById('opacity').value) || 100;
+    var textOpacity = parseInt(document.getElementById('textOpacity').value) || 100;
+    var textColorMode = document.getElementById('textColorMode').value;
     const fontStyle = getFontStyle();
 
-    // Update text inputs with current color values
     document.getElementById('colour1Text').value = color1.toUpperCase();
     document.getElementById('colour2Text').value = color2.toUpperCase();
     document.getElementById('colour3Text').value = color3.toUpperCase();
@@ -139,28 +149,21 @@ function generateImage() {
     canvas.height = canvasHeight;
     var ctx = canvas.getContext('2d');
 
-    if (canvasWidth <= 0 || canvasHeight <= 0) {
-        return;
-    }
+    if (canvasWidth <= 0 || canvasHeight <= 0) return;
 
-    // Clear canvas
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    // Draw white background
     ctx.globalAlpha = 0;
     ctx.fillStyle = 'white';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.globalAlpha = opacity / 100;
 
-    // Calculate and draw the pixels to the screen
     const pixelWidth = canvasWidth / blocksWide;
     const pixelHeight = canvasHeight / 12;
     const pixelY = canvasHeight / 2 - pixelHeight / 2;
 
-    // Get text size percentage and calculate actual size
-    const textSizePercent =
-        parseInt(document.getElementById('textSize').value) / 100;
+    const textSizePercent = parseInt(document.getElementById('textSize').value) / 100;
     const singleDigitHeight = pixelHeight * textSizePercent;
+
     function setFont(size) {
         ctx.font = `${fontStyle.style} ${fontStyle.weight} ${size}px "${fontStyle.family}"`;
     }
@@ -172,74 +175,58 @@ function generateImage() {
         return num.toString().split('').join('\n');
     }
 
+    function getTextColor(i, num, fillCol) {
+        if (textColorMode === 'single') {
+            return colorText;
+        } else if (textColorMode === 'dual') {
+            // alternate between colorText and colorText2
+            return Math.abs(i % 2) === 0 ? colorText : colorText2;
+        } else {
+            // 'fromsquares' - invert square colors
+            if (num % 10 === 0) return colorText;
+            return Math.abs(i % 2) === 1 ? color1 : color2;
+        }
+    }
+
     for (let i = -pixels; i < pixels; i++) {
         var pixelX = canvasWidth / 2 + i * pixelWidth;
-
         var num = i < 0 ? Math.abs(i) : i + 1;
-        
-        let fillCol = Math.abs(i % 2) === 1 ? color2 : color1;
-        if (num % 10 === 0) {
-            fillCol = color3;
-        }
 
+        let fillCol = Math.abs(i % 2) === 1 ? color2 : color1;
+        if (num % 10 === 0) fillCol = color3;
+
+        ctx.globalAlpha = opacity / 100;
         ctx.fillStyle = fillCol;
         ctx.fillRect(pixelX, pixelY, pixelWidth, pixelHeight);
 
-        // Add the number in the center of each rectangle
         var formattedNum = formatNumber(num);
 
-// Set text color with full opacity - alternates based on background
-ctx.globalAlpha = 1;
-if (num % 10 === 0) {
-    ctx.fillStyle = colorText; // color3 bg uses the normal text color
-} else if (Math.abs(i % 2) === 1) {
-    ctx.fillStyle = color1; // color2 bg uses color1 as text
-} else {
-    ctx.fillStyle = color2; // color1 bg uses color2 as text
-}
+        ctx.globalAlpha = textOpacity / 100;
+        ctx.fillStyle = getTextColor(i, num, fillCol);
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
         if (num < 10) {
-            // Single digit - center normally
             setFont(singleDigitHeight);
-            ctx.fillText(
-                formattedNum,
-                pixelX + pixelWidth / 2,
-                pixelY + pixelHeight / 2
-            );
+            ctx.fillText(formattedNum, pixelX + pixelWidth / 2, pixelY + pixelHeight / 2);
         } else {
             const numberStyle = document.getElementById('numberStyle').value;
 
             if (numberStyle === 'stacked') {
-                // Original stacked style
                 setFont(singleDigitHeight);
                 const lines = formattedNum.split('\n');
                 const lineHeight = singleDigitHeight;
                 const totalHeight = lineHeight * lines.length;
-                const startY =
-                    pixelY + (pixelHeight - totalHeight) / 2 + lineHeight / 2;
-
+                const startY = pixelY + (pixelHeight - totalHeight) / 2 + lineHeight / 2;
                 lines.forEach((line, index) => {
-                    ctx.fillText(
-                        line,
-                        pixelX + pixelWidth / 2,
-                        startY + lineHeight * index
-                    );
+                    ctx.fillText(line, pixelX + pixelWidth / 2, startY + lineHeight * index);
                 });
-
             } else if (numberStyle === 'slackow') {
-                // Only split 10, 20, 30, show last digit for the rest
                 const digits = num.toString().split('');
                 const lastDigit = num % 10;
-
                 if (lastDigit !== 0) {
                     setFont(singleDigitHeight);
-                    ctx.fillText(
-                        String(lastDigit),
-                        pixelX + pixelWidth / 2,
-                        pixelY + pixelHeight / 2
-                    );
+                    ctx.fillText(String(lastDigit), pixelX + pixelWidth / 2, pixelY + pixelHeight / 2);
                 } else {
                     setFont(singleDigitHeight);
                     const lines = [digits[0], digits[1]];
@@ -250,50 +237,43 @@ if (num % 10 === 0) {
                         ctx.fillText(line, pixelX + pixelWidth / 2, startY + lineHeight * index);
                     });
                 }
-
             } else {
-                // Compact style with small first digit
                 const digits = num.toString().split('');
-
-                // Draw second digit at normal size in the same position as single digits
                 setFont(singleDigitHeight);
-                ctx.fillText(
-                    digits[1],
-                    pixelX + pixelWidth / 2,
-                    pixelY + pixelHeight / 2
-                );
-
-                // Draw first digit smaller and above
-                const smallDigitHeight = singleDigitHeight * 0.6; // 60% of normal size
+                ctx.fillText(digits[1], pixelX + pixelWidth / 2, pixelY + pixelHeight / 2);
+                const smallDigitHeight = singleDigitHeight * 0.6;
                 setFont(smallDigitHeight);
-                ctx.fillText(
-                    digits[0],
-                    pixelX + pixelWidth / 2,
-                    pixelY + pixelHeight / 2 - singleDigitHeight * 0.7
-                );
-
-                // Reset font for next number
+                ctx.fillText(digits[0], pixelX + pixelWidth / 2, pixelY + pixelHeight / 2 - singleDigitHeight * 0.7);
                 setFont(singleDigitHeight);
             }
         }
 
-        // Reset opacity for next rectangle
         ctx.globalAlpha = opacity / 100;
     }
 
-    // Draw the crosshair to the screen
+    // crosshair
     ctx.globalAlpha = 1;
     var crosshairWidth = 0.003125 * canvasWidth;
-    var crosshairHeight = canvasHeight;
     var crosshairX = canvasWidth / 2 - crosshairWidth;
-    var crosshairY = 0;
-
     ctx.fillStyle = '#e8e8e8';
-    ctx.fillRect(crosshairX, crosshairY, crosshairWidth, crosshairHeight);
+    ctx.fillRect(crosshairX, 0, crosshairWidth, canvasHeight);
+
+    // overlay image on top
+    if (window.overlayImg) {
+        document.getElementById('overlayImageControls').style.display = 'block';
+        const imgX = parseInt(document.getElementById('overlayImgX').value) || 0;
+        const imgY = parseInt(document.getElementById('overlayImgY').value) || 0;
+        const imgW = parseInt(document.getElementById('overlayImgW').value) || 100;
+        const imgH = parseInt(document.getElementById('overlayImgH').value) || 100;
+        const imgOp = parseInt(document.getElementById('overlayImgOpacity').value) || 100;
+        ctx.globalAlpha = imgOp / 100;
+        ctx.drawImage(window.overlayImg, imgX, imgY, imgW, imgH);
+        ctx.globalAlpha = 1;
+    }
 
     var cropLeft   = 'Left: '   + (canvasWidth  - blocksWide)  / 2;
     var cropRight  = 'Right: '  + (canvasWidth  - blocksWide)  / 2;
-    var cropTop = 'Top: ' + (canvasHeight - 580) / 2;
+    var cropTop    = 'Top: '    + (canvasHeight - 580) / 2;
     var cropBottom = 'Bottom: ' + (canvasHeight - 580) / 2;
 
     document.getElementById('cropLeft').innerHTML = cropLeft;
@@ -301,7 +281,6 @@ if (num % 10 === 0) {
     document.getElementById('cropTop').innerHTML = cropTop;
     document.getElementById('cropBottom').innerHTML = cropBottom;
 
-    // Enable download button
     document.getElementById('downloadBtn').disabled = false;
 }
 
