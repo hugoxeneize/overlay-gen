@@ -188,9 +188,15 @@ function generateImage() {
         // Add the number in the center of each rectangle
         var formattedNum = formatNumber(num);
 
-        // Set text color with full opacity
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = colorText;
+// Set text color with full opacity - alternates based on background
+ctx.globalAlpha = 1;
+if (num % 10 === 0) {
+    ctx.fillStyle = colorText; // color3 bg uses the normal text color
+} else if (Math.abs(i % 2) === 1) {
+    ctx.fillStyle = color1; // color2 bg uses color1 as text
+} else {
+    ctx.fillStyle = color2; // color1 bg uses color2 as text
+}
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
